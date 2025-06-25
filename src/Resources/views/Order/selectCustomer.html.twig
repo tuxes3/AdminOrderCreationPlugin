@@ -65,7 +65,7 @@
             function addErrorMessage(element, message) {
                 let errorDiv = document.createElement("div");
                 errorDiv.className = "ui red pointing label sylius-validation-error";
-                errorDiv.textContent = message;
+                errorDiv.innerHTML = message;
                 element.parentNode.insertBefore(errorDiv, element.nextSibling);
             }
 
