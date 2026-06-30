@@ -1,3 +1,7 @@
+{# Override of admin-order-creation-plugin item row: left-aligned cells,
+   Bootstrap-only markup (the upstream template still uses Semantic UI
+   classes "single line", "right aligned", "ui header" that no longer
+   ship with Sylius 2.x), proper paddings. #}
 {% import "@SyliusAdmin/Common/Macro/money.html.twig" as money %}
 {% macro productName(item) %}
     {{ ((item.variant.product.brand ? item.variant.product.brand.value ~ ' ' : '') ~ item.productName) | trim }}
@@ -29,8 +33,8 @@
 {% set taxExcluded = sylius_admin_order_unit_tax_excluded(item) %}
 
 <tr>
-    <td class="single line">
-        <div class="ui header">
+    <td class="text-start py-2">
+        <div class="d-flex align-items-center gap-2">
             {% if product.imagesByType('thumbnail') is not empty %}
                 {% set path = product.imagesByType('thumbnail').first.path|imagine_filter(filter|default('sylius_admin_product_thumbnail')) %}
             {% elseif product.images.first %}
@@ -39,44 +43,43 @@
                 {% set path = asset('assets/admin/img/50x50.png') %}
             {% endif %}
 
-            <img src="{{ path }}" alt="" class="ui bordered image sylius-grid-image" />
-            <div class="content">
+            <img src="{{ path }}" alt="" class="rounded border" style="width:48px;height:48px;object-fit:cover;" />
+            <div class="d-flex flex-column">
                 {% set productName = _self.productName(item) %}
-                <div class="sylius-product-name" title="{{ productName }}">{{ productName }}</div>
+                <span class="sylius-product-name fw-semibold" title="{{ productName }}">{{ productName }}</span>
                 {% set variantName = _self.variantName(item) %}
-                <span class="sub header sylius-product-variant-code" title="{{ variantName }}">
+                <small class="text-muted sylius-product-variant-code" title="{{ variantName }}">
                     {{ variantName }}
-                </span>
+                </small>
             </div>
         </div>
     </td>
-    <td class="right aligned unit-price">
+    <td class="text-end unit-price">
         {{ money.format(item.unitPrice, order.currencyCode) }}
     </td>
-    <td class="right aligned unit-discount">
+    <td class="text-end unit-discount">
         {{ money.format(unitDiscount, order.currencyCode) }}
     </td>
-    <td class="right aligned unit-order-discount">
-        <span style="font-style: italic;">{{ money.format(item.units.first ? item.units.first.adjustmentsTotal(orderPromotionAdjustment) : 0, order.currencyCode) }}</span>
+    <td class="text-end unit-order-discount">
+        <span class="fst-italic">{{ money.format(item.units.first ? item.units.first.adjustmentsTotal(orderPromotionAdjustment) : 0, order.currencyCode) }}</span>
     </td>
-    <td class="right aligned discounted-unit-price">
+    <td class="text-end discounted-unit-price">
         {{ money.format(discountedUnitPrice, order.currencyCode) }}
     </td>
-    <td class="right aligned quantity">
+    <td class="text-end quantity">
         {{ item.quantity }}
     </td>
-    <td class="right aligned subtotal">
+    <td class="text-end subtotal">
         {{ money.format(subtotal, order.currencyCode) }}
     </td>
-    <td class="right aligned tax">
+    <td class="text-end tax">
         <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
         <div class="tax-disabled">
-            <div class="tax-included"> {{ money.format(taxIncluded, order.currencyCode) }}
-            </div>
-            <small>({{ 'sylius.ui.included_in_price'|trans }})</small>
+            <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
+            <small class="text-muted">({{ 'sylius.ui.included_in_price'|trans }})</small>
         </div>
     </td>
-    <td class="right aligned total">
+    <td class="text-end total">
         {{ money.format(item.total, order.currencyCode) }}
     </td>
 </tr>

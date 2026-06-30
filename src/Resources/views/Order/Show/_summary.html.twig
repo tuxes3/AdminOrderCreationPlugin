@@ -1,29 +1,34 @@
-<table class="table table-bordered table-sm table-striped align-middle text-center">
-    <thead class="table-light">
-    <tr>
-        <th class="text-start w-25">{{ 'sylius.ui.order_item_product'|trans }}</th>
-        <th>{{ 'sylius.ui.unit_price'|trans }}</th>
-        <th>{{ 'sylius.ui.item_discount'|trans }}</th>
-        <th>{{ 'sylius.ui.distributed_order_discount'|trans }}</th>
-        <th>{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
-        <th>{{ 'sylius.ui.quantity'|trans }}</th>
-        <th>{{ 'sylius.ui.subtotal'|trans }}</th>
-        <th>{{ 'sylius.ui.tax'|trans }}</th>
-        <th>{{ 'sylius.ui.total'|trans }}</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for item_form in form.children %}
-        {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_item.html.twig' with {'item': order.items.get(loop.index0)} %}
-
-        <tr class="item-discount">
-            <td colspan="9" class="text-start">
-                {{ form_row(item_form.adjustments) }}
-            </td>
+{# Override of admin-order-creation-plugin summary: left-aligned values
+   (the upstream template centres every column), tighter heading row,
+   wider product column. #}
+<div class="table-responsive">
+    <table class="table table-bordered table-sm table-striped align-middle">
+        <thead class="table-light">
+        <tr>
+            <th class="text-start w-25">{{ 'sylius.ui.order_item_product'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.unit_price'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.item_discount'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.distributed_order_discount'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.quantity'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.subtotal'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.tax'|trans }}</th>
+            <th class="text-end">{{ 'sylius.ui.total'|trans }}</th>
         </tr>
-    {% endfor %}
-    </tbody>
-    <tfoot>
-    {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_totals.html.twig' %}
-    </tfoot>
-</table>
+        </thead>
+        <tbody>
+        {% for item_form in form.children %}
+            {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_item.html.twig' with {'item': order.items.get(loop.index0)} %}
+
+            <tr class="item-discount">
+                <td colspan="9" class="text-start py-3">
+                    {{ form_row(item_form.adjustments) }}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+        {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_totals.html.twig' %}
+        </tfoot>
+    </table>
+</div>

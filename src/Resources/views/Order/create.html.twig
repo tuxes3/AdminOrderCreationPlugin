@@ -15,19 +15,25 @@
 {% block body %}
     {% hook 'add_admin.custom' %}
     <div class="page-wrapper">
-        <div class="row mb-3">
-            <div class="col">
-                <h1 class="h3">
-                    <i class="bi bi-plus-circle me-2"></i>{{ 'sylius.ui.new_order'|trans }}
-                </h1>
-                {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_breadcrumb.html.twig' %}
+        <div class="page-header d-print-none">
+            <div class="container-xl">
+                <div class="row g-2 align-items-center">
+                    <div class="col">
+                        {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_breadcrumb.html.twig' %}
+                        <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                    </div>
+                </div>
             </div>
         </div>
-        {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_form.html.twig' with {
-            'action': path('sylius_admin_order_creation_order_preview', {'customerId': customer_id, 'channelCode': channel_code})
-        } %}
-    </div>
 
+        <div class="page-body">
+            <div class="container-xl">
+                {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_form.html.twig' with {
+                    'action': path('sylius_admin_order_creation_order_preview', {'customerId': customer_id, 'channelCode': channel_code})
+                } %}
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
 {% block javascripts %}
@@ -61,18 +67,25 @@
                 loadAvailableShippingMethods();
             });
 
-            document.querySelector('#shipmentsAndPaymentsTab').addEventListener('click', function(e) {
-                const shipmentsAndPayments = document.querySelector('#shipmentsAndPayments');
-                if (canShippingMethodBeProvided()) {
-                    shipmentsAndPayments.querySelector('.invalid-data-message').style.display = 'none';
-                } else {
-                    shipmentsAndPayments.querySelector('.invalid-data-message').style.display = 'block';
-                }
+            {# The vendor template wires the shipping-method refresh to a
+               tab click (#shipmentsAndPaymentsTab) but our override moved
+               the shipments + payments section into a bootstrap 5
+               accordion item (see _form.html.twig). Listen for the
+               accordion's native `shown.bs.collapse` event instead, so the
+               handler fires when the panel actually opens. #}
+            const shipmentsCollapse = document.querySelector('#collapseShipments');
+            if (shipmentsCollapse !== null) {
+                shipmentsCollapse.addEventListener('shown.bs.collapse', function() {
+                    const invalidDataMessage = shipmentsCollapse.querySelector('.invalid-data-message');
+                    if (invalidDataMessage !== null) {
+                        invalidDataMessage.style.display = canShippingMethodBeProvided() ? 'none' : 'block';
+                    }
 
-                if (shipmentsAndPayments.querySelectorAll('select').length !== 0) {
-                    loadAvailableShippingMethods();
-                }
-            });
+                    if (shipmentsCollapse.querySelectorAll('select').length !== 0) {
+                        loadAvailableShippingMethods();
+                    }
+                });
+            }
 
             document.querySelectorAll('[data-form-collection="item"] .sylius-autocomplete.dropdown').forEach(element => {
                 element.querySelector('input[type="hidden"]').value && (element.textContent = element.querySelector('input[type="hidden"]').value);
@@ -88,27 +101,51 @@
 
                 Routing.setScheme(location.protocol.replace(':', ''));
 
-                fetch(Routing.generate(
+                {# The route is configured as GET (see vendor's ajax.yml) and
+                   the controller's preparator calls form->handleRequest(),
+                   which on GET reads from $request->query (the URL query
+                   string), not the body. Per Fetch spec, browsers drop the
+                   body on GET, so the vendor's `body: new URLSearchParams(...)`
+                   was silently lost and the preparator saw an empty order
+                   -- producing either no available shipping methods or the
+                   wrong ones. Append the form payload to the URL instead. #}
+                const shippingMethodsUrl = Routing.generate(
                     'sylius_admin_order_creation_ajax_provide_available_shipping_methods',
                     { 'customerId': '{{ customer_id }}', 'channelCode': '{{ channel_code }}', 'shipmentNumber': '0' },
                     true
-                ), {
+                );
+                const formPayload = new URLSearchParams(new FormData(form)).toString();
+                const shippingMethodsUrlWithPayload = shippingMethodsUrl + (shippingMethodsUrl.includes('?') ? '&' : '?') + formPayload;
+
+                fetch(shippingMethodsUrlWithPayload, {
                     method: "GET",
                     headers: {
                         "Accept": "application/json"
-                    },
-                    body: new URLSearchParams(new FormData(form))
+                    }
                 })
                     .then(response => response.json())
                     .then(data => {
-                        let lastShipment = document.querySelector('#sylius_admin_order_creation_new_order_shipments [data-form-collection="list"] [data-form-collection="item"]:last-child');
-                        let selectBody = '';
-
-                        for (const key in data) {
-                            selectBody += `<option value="${key}">${data[key]}</option>`;
+                        const lastShipment = document.querySelector('#sylius_admin_order_creation_new_order_shipments [data-form-collection="list"] [data-form-collection="item"]:last-child');
+                        if (lastShipment === null) {
+                            form.classList.remove('loading');
+                            return;
                         }
 
-                        lastShipment.querySelector('select').innerHTML = selectBody;
+                        {# Build the option list with createElement + textContent
+                           rather than templated innerHTML, so a shipping method
+                           name containing HTML special chars cannot be reinterpreted
+                           as markup. Matches the pattern used elsewhere in the
+                           Sylius admin. #}
+                        const select = lastShipment.querySelector('select');
+                        const fragment = document.createDocumentFragment();
+                        for (const key in data) {
+                            const option = document.createElement('option');
+                            option.value = key;
+                            option.textContent = data[key];
+                            fragment.appendChild(option);
+                        }
+                        select.replaceChildren(fragment);
+
                         form.classList.remove('loading');
                     })
                     .catch(error => console.error('Error:', error));
