@@ -131,24 +131,55 @@
                             return;
                         }
 
+                        const select = lastShipment.querySelector('select');
+                        if (select === null) {
+                            form.classList.remove('loading');
+                            return;
+                        }
+
+                        {# Defensive: if the server returns an empty list,
+                           do NOT wipe the existing server-rendered options.
+                           This happens e.g. when the URL exceeds Apache's
+                           LimitRequestLine, when handleRequest() cannot
+                           reconstruct the order from the GET query string,
+                           or simply when the resolver genuinely finds no
+                           methods. Dropping the preselected method (e.g.
+                           "PostPac Priority") in any of those cases leaves
+                           the user with a blank "Versandart" dropdown and
+                           an order they can't submit. Keep the existing
+                           options and let the user proceed. #}
+                        const methodCodes = Object.keys(data);
+                        if (methodCodes.length === 0) {
+                            form.classList.remove('loading');
+                            return;
+                        }
+
+                        const previouslySelected = select.value;
+
                         {# Build the option list with createElement + textContent
                            rather than templated innerHTML, so a shipping method
                            name containing HTML special chars cannot be reinterpreted
                            as markup. Matches the pattern used elsewhere in the
                            Sylius admin. #}
-                        const select = lastShipment.querySelector('select');
                         const fragment = document.createDocumentFragment();
-                        for (const key in data) {
+                        methodCodes.forEach(function (key) {
                             const option = document.createElement('option');
                             option.value = key;
                             option.textContent = data[key];
                             fragment.appendChild(option);
-                        }
+                        });
                         select.replaceChildren(fragment);
+
+                        if (methodCodes.includes(previouslySelected)) {
+                            select.value = previouslySelected;
+                        }
 
                         form.classList.remove('loading');
                     })
-                    .catch(error => console.error('Error:', error));
+                    .catch(error => {
+                        console.error('Error:', error);
+                        form.classList.remove('loading');
+                    });
             }
 
             function canShippingMethodBeProvided() {
