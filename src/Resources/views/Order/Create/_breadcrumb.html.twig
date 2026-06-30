@@ -1,9 +1,11 @@
+{# Override of the upstream template that contains a stray `$` literal in
+   front of the {% set %} tag and renders the symbol into the page. #}
 {% import '@SyliusAdmin/shared/helper/breadcrumbs.html.twig' as breadcrumb %}
 
-${% set breadcrumbs = [
+{% set breadcrumbs = [
     { name: 'sylius.ui.administration'|trans, url: path('sylius_admin_dashboard') },
     { name: 'sylius.ui.orders'|trans, url: path('sylius_admin_order_index') },
-    { name: 'sylius.ui.new'|trans }
+    { name: 'sylius.ui.new'|trans, active: true }
 ]
 %}
 

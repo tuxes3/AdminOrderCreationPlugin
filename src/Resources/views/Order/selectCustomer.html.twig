@@ -3,56 +3,76 @@
 {% form_theme selectCustomerForm '@SyliusAdminOrderCreationPlugin/Order/selectCustomerTheme.html.twig' %}
 {% form_theme createCustomerForm '@SyliusAdmin/shared/form_theme.html.twig' %}
 
-{% block pre_content %}
-    <h2 class="ui header">
-        <i class="circular cart plus icon"></i>
-        <div class="content">
-            {{ 'sylius.ui.new_order'|trans }}
-            <div class="sub header">{{ 'sylius_admin_order_creation.ui.customer_selection'|trans }}</div>
-        </div>
-    </h2>
-{% endblock %}
-
 {% block body %}
     {% hook 'add_admin.custom' %}
+    {# Mirror the standard Sylius CRUD page-header layout so the admin's
+       sticky-header IntersectionObserver applies the white background while
+       scrolling and the breadcrumb / title spacing stays consistent with
+       the rest of the admin (see e.g. the "Lager" page). #}
     <div class="page-wrapper">
-
-        <div class="text-center mb-5">
-            {{ form_start(selectCustomerForm, {'method': 'GET'}) }}
-            <div class="mb-3">
-                {{ form_row(selectCustomerForm.customer) }}
+        <div class="page-header d-print-none" data-sticky-header>
+            <div class="container-xl">
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                                    <div class="text-muted">{{ 'sylius_admin_order_creation.ui.customer_selection'|trans }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="mb-3">
-                {{ form_row(selectCustomerForm.channel, {'attr': {'class': 'form-select'}}) }}
-            </div>
-            <button class="btn btn-primary" id="order_select_customer_submit">{{ 'sylius.ui.next'|trans }}</button>
-            {{ form_end(selectCustomerForm) }}
         </div>
 
-        <div class="text-center my-4">
-            <div class="d-inline-block px-3 bg-light text-muted rounded">{{ 'sylius.ui.or'|trans }}</div>
-        </div>
+        <div class="page-body">
+            <div class="container-xl">
+                <div class="card mb-4">
+                    <div class="card-body p-4">
+                        {{ form_start(selectCustomerForm, {'method': 'GET'}) }}
+                        <div class="mb-3">
+                            {{ form_row(selectCustomerForm.customer, {'label': 'sylius.ui.customer'|trans}) }}
+                        </div>
+                        <div class="mb-3">
+                            {{ form_row(selectCustomerForm.channel, {'attr': {'class': 'form-select'}}) }}
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="btn btn-primary" id="order_select_customer_submit">{{ 'sylius.ui.next'|trans }}</button>
+                        </div>
+                        {{ form_end(selectCustomerForm) }}
+                    </div>
+                </div>
 
-        <div class="text-center">
-            {{ form_start(createCustomerForm, {'method': 'GET'}) }}
-            <div class="mb-3">
-                <input type="email"
-                       class="form-control"
-                       name="{{ createCustomerForm.customerEmail.vars.full_name }}"
-                       value="{{ createCustomerForm.customerEmail.vars.value }}"
-                       placeholder="{{ 'sylius_admin_order_creation.ui.new_customer_email'|trans }}">
-            </div>
-            <div class="mb-3">
-                {{ form_row(createCustomerForm.channel, {'attr': {'class': 'form-select'}}) }}
-            </div>
-            <button class="btn btn-success" id="order_create_new_customer_submit">
-                <i class="bi bi-plus-lg me-1"></i>{{ 'sylius_admin_order_creation.ui.create_new'|trans }}
-            </button>
-            {{ form_end(createCustomerForm) }}
-        </div>
+                <div class="text-center my-4">
+                    <span class="d-inline-block px-3 bg-light text-muted rounded">{{ 'sylius.ui.or'|trans }}</span>
+                </div>
 
+                <div class="card">
+                    <div class="card-body p-4">
+                        {{ form_start(createCustomerForm, {'method': 'GET'}) }}
+                        <div class="mb-3">
+                            <input type="email"
+                                   class="form-control"
+                                   name="{{ createCustomerForm.customerEmail.vars.full_name }}"
+                                   value="{{ createCustomerForm.customerEmail.vars.value }}"
+                                   placeholder="{{ 'sylius_admin_order_creation.ui.new_customer_email'|trans }}">
+                        </div>
+                        <div class="mb-3">
+                            {{ form_row(createCustomerForm.channel, {'attr': {'class': 'form-select'}}) }}
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="btn btn-primary" id="order_create_new_customer_submit">
+                                <i class="bi bi-plus-lg me-1"></i>{{ 'sylius_admin_order_creation.ui.create_new'|trans }}
+                            </button>
+                        </div>
+                        {{ form_end(createCustomerForm) }}
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
-
 {% endblock %}
 
 {% block javascripts %}
@@ -64,7 +84,7 @@
         document.addEventListener("DOMContentLoaded", function() {
             function addErrorMessage(element, message) {
                 let errorDiv = document.createElement("div");
-                errorDiv.className = "ui red pointing label sylius-validation-error";
+                errorDiv.className = "invalid-feedback d-block sylius-validation-error";
                 errorDiv.innerHTML = message;
                 element.parentNode.insertBefore(errorDiv, element.nextSibling);
             }

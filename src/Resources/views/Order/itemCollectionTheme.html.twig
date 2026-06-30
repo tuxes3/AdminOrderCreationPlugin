@@ -1,10 +1,18 @@
+{# Override of admin-order-creation-plugin item collection theme:
+   - quantity + variant rendered side-by-side on one row
+   - Hinzufügen / Rabatt hinzufügen rendered as `btn btn-light` (the
+     resource-bundle default is btn-success btn-block in Sylius brand
+     green, which clashes with the new admin colour scheme)
+   - upstream still ships glyphicon markup from Bootstrap 3 -- replaced
+     with Bootstrap Icons used everywhere else in the Sylius 2.x admin. #}
 {% extends '@SyliusAdmin/shared/form_theme.html.twig' %}
 
 {% block _sylius_admin_order_creation_new_order_items_entry_widget %}
-    {% apply spaceless %}
-    <div class="row">
-        <div class="col-md-6">
+    <div class="row g-3">
+        <div class="col-3">
             {{ form_row(form.quantity, {'attr': {'class' : 'item-quantity'}}) }}
+        </div>
+        <div class="col-9">
             {{ form_row(form.variant, {
                 'remote_url': path('sylius_admin_order_creation_ajax_product_variants_by_phrase_and_channel', {'channelCode': form.parent.parent.vars.value.channel.code}),
                 'remote_criteria_type': 'contains',
@@ -13,5 +21,77 @@
             }) }}
         </div>
     </div>
-    {% endapply %}
+    {# Render any remaining children (adjustments collection with its "Rabatt
+       hinzufügen" button). Without this, switching the macro to form_widget()
+       below would skip them. #}
+    {{ form_rest(form) }}
 {% endblock %}
+
+{% block collection_widget -%}
+    {% from '@SyliusResource/Macros/notification.html.twig' import error %}
+    {% set attr = attr|merge({'class': attr.class|default ~ ' controls collection-widget'}) %}
+
+    {% apply spaceless %}
+        <div data-form-type="collection"
+             {{ block('widget_container_attributes') }}
+             {% if prototype is defined and allow_add %}
+             data-prototype='{{ _self.collectionItem(prototype, allow_delete, button_delete_label, '__name__')|e }}'
+             data-prototype-name="__name__"
+             {%- endif -%}>
+
+            {{ error(form.vars.errors) }}
+
+            {% if prototypes|default is iterable %}
+                {% for key, subPrototype in prototypes %}
+                    <input type="hidden"
+                           data-form-prototype="{{ key }}"
+                           value="{{ _self.collectionItem(subPrototype, allow_delete, button_delete_label, '__name__')|e }}" />
+                {% endfor %}
+            {% endif %}
+
+            <div data-form-collection="list" class="d-flex flex-column gap-3 mb-3">
+                {% for child in form %}
+                    {{ _self.collectionItem(child, allow_delete, button_delete_label, loop.index0) }}
+                {% endfor %}
+            </div>
+
+            {% if prototype is defined and allow_add %}
+                {# Adjustments collection ("Rabatt hinzufügen") sits next to the
+                   per-item "Löschen" button (.btn-sm) inside the summary table
+                   row, so it has to match that size; the items collection
+                   "Hinzufügen" button keeps the default size since it lives in
+                   its own card section. #}
+                {% set add_btn_class = 'adjustments' in form.vars.id|default('') ? 'btn-sm btn-secondary' : 'btn-light' %}
+                <a href="#" class="btn {{ add_btn_class }}" data-form-collection="add">
+                    <i class="bi bi-plus-lg me-1"></i>{{ button_add_label|trans }}
+                </a>
+            {% endif %}
+        </div>
+    {% endapply %}
+{%- endblock collection_widget %}
+
+{% macro collectionItem(form, allow_delete, button_delete_label, index) %}
+    {% apply spaceless %}
+        <div data-form-collection="item"
+             data-form-collection-index="{{ index }}"
+             class="collection-item border rounded p-3">
+            <div class="collection-box{% if form|length == 1 %} unique-field{% endif %}">
+                {% if allow_delete %}
+                    <div class="d-flex justify-content-end mb-2">
+                        <a href="#" data-form-collection="delete" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash"></i>
+                            {{ button_delete_label|trans }}
+                        </a>
+                    </div>
+                {% endif %}
+                {# Always render via form_widget so the per-entry widget block
+                   (e.g. `_sylius_admin_order_creation_new_order_items_entry_widget`)
+                   fires. Calling form_rest on a compound form skips the entry
+                   widget block entirely and only renders each grandchild's row,
+                   which prevents the items entry from being laid out in two
+                   columns. #}
+                {{ form_widget(form) }}
+            </div>
+        </div>
+    {% endapply %}
+{% endmacro %}

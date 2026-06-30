@@ -8,151 +8,207 @@
 
 {% block body %}
     {% hook 'add_admin.custom' %}
+    {% set order = form.vars.data %}
+    {# Match the standard Sylius CRUD page-header layout (see create.html.twig
+       and @SyliusAdmin/shared/crud/common/content/header.html.twig): the
+       `data-sticky-header` attribute is required for the admin's
+       IntersectionObserver to apply the white sticky background while
+       scrolling, and the `row mt-3 row-gap-2` layout keeps breadcrumb
+       and title block spacing consistent with the rest of the admin. #}
     <div class="page-wrapper">
-        {% set order = form.vars.data %}
-
-        {{ form_start(form, {
-            'attr': {'novalidate': 'novalidate', 'id': form.vars.id },
-            'method': 'POST'
-        }) }}
-
-        <div class="row mb-4">
-            <div class="col-lg-10">
-                <h1 class="h3">
-                    <i class="bi bi-cart4 me-2"></i>{{ 'sylius_admin_order_creation.ui.order_preview'|trans }}
-                    <div class="h6 mt-2 text-muted">
-                        <ul class="list-inline mb-0">
-                            <li class="list-inline-item" id="sylius-order-currency">{{ order.currencyCode }}</li>
-                            <li class="list-inline-item" id="sylius-order-state">
-                                {% from '@SyliusAdmin/order/macro/order_state_label.html.twig' import label %}
-                                {{ label(order.state) }}
-                            </li>
-                            <li class="list-inline-item" id="sylius-order-locale-code">{{ order.localeCode|locale_name }}</li>
-                            <li class="list-inline-item">
-                                {{ 'sylius.ui.purchased_from'|trans }}
-                                <span class="badge rounded-pill" style="background-color: {{ order.channel.color }}"></span>
-                                <strong>{{ order.channel }}</strong>
-                            </li>
-                        </ul>
-                    </div>
-                </h1>
-            </div>
-        </div>
-
-        <div class="row mb-3">
-            <div class="col">
-                {{ form_errors(form) }}
-            </div>
-        </div>
-
-        <div class="row mb-4">
-            <div class="col-lg-8">
-                <div class="card">
-                    <div class="card-body">
-                        {% include '@SyliusAdminOrderCreationPlugin/Order/Show/_summary.html.twig' with {'form': form.items} %}
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-4">
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <h5 class="card-title">{{ order.customer.fullName }}</h5>
-                        <h6 class="card-subtitle mb-2 text-muted">{{ 'sylius.ui.customer_since'|trans }} {{ order.customer.createdAt|format_date }}.</h6>
-                        <p class="card-text">
-                            <a href="mailto:{{ order.customer.email }}">
-                                <i class="bi bi-envelope me-1"></i>{{ order.customer.email }}
-                            </a><br>
-                            {% if order.customer.phoneNumber is not empty %}
-                                <i class="bi bi-telephone me-1"></i>{{ order.customer.phoneNumber }}<br>
-                            {% endif %}
-                            {% if order.customerIp is defined and order.customerIp is not empty %}
-                                <i class="bi bi-pc-display me-1"></i>{{ order.customerIp }}
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
-
-                <h5 class="mt-4">{{ 'sylius.ui.shipping_address'|trans }}</h5>
-                <div class="border rounded p-3 mb-3" id="shipping-address">
-                    {{ order.shippingAddress ? address(order.shippingAddress) : '-' }}
-                </div>
-
-                <h5>{{ 'sylius.ui.billing_address'|trans }}</h5>
-                <div class="border rounded p-3" id="billing-address">
-                    {{ order.billingAddress ? address(order.billingAddress) : '-' }}
-                </div>
-            </div>
-        </div>
-
-        <div class="row mb-4" id="order-discount">
-            <div class="col-lg-12">
-                <div class="card">
-                    <div class="card-body">
-                        <div style="display: none;">
-                            {{ form_row(form.promotionCoupon) }}
-                            {{ form_row(form.shippingAddress) }}
-                            {{ form_row(form.billingAddress) }}
-                            {{ form_row(form.payments) }}
-                            {{ form_row(form.shipments) }}
+        <div class="page-header d-print-none" data-sticky-header>
+            <div class="container-xl">
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius_admin_order_creation.ui.order_preview'|trans }}</h1>
+                                    <div class="text-muted">
+                                        <ul class="list-inline mb-0">
+                                            <li class="list-inline-item" id="sylius-order-currency">{{ order.currencyCode }}</li>
+                                            <li class="list-inline-item" id="sylius-order-state">
+                                                {% from '@SyliusAdmin/order/macro/order_state_label.html.twig' import label %}
+                                                {{ label(order.state) }}
+                                            </li>
+                                            <li class="list-inline-item" id="sylius-order-locale-code">{{ order.localeCode|locale_name }}</li>
+                                            <li class="list-inline-item">
+                                                {{ 'sylius.ui.purchased_from'|trans }}
+                                                <span class="badge rounded-pill" style="background-color: {{ order.channel.color }}"></span>
+                                                <strong>{{ order.channel }}</strong>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        {{ form_row(form.adjustments) }}
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="row mb-4">
-            <div class="col-lg-6">
-                <div class="card">
-                    <div class="card-body" id="payment-state">
-                        {% if order.hasPayments %}
+        <div class="page-body">
+            <div class="container-xl">
+                {{ form_start(form, {
+                    'attr': {'novalidate': 'novalidate', 'id': form.vars.id },
+                    'method': 'POST'
+                }) }}
+
+                <div class="row mb-3">
+                <div class="col">
+                    {{ form_errors(form) }}
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-lg-8">
+                    <div class="card">
+                        <div class="card-body p-4">
+                            {% include '@SyliusAdminOrderCreationPlugin/Order/Show/_summary.html.twig' with {'form': form.items} %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card mb-3">
+                        <div class="card-body p-4">
+                            <h5 class="card-title">{{ order.customer.fullName }}</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">{{ 'sylius.ui.customer_since'|trans }} {{ order.customer.createdAt|format_date }}.</h6>
+                            <p class="card-text mb-0">
+                                <a href="mailto:{{ order.customer.email }}">
+                                    <i class="bi bi-envelope me-1"></i>{{ order.customer.email }}
+                                </a><br>
+                                {% if order.customer.phoneNumber is not empty %}
+                                    <i class="bi bi-telephone me-1"></i>{{ order.customer.phoneNumber }}<br>
+                                {% endif %}
+                                {% if order.customerIp is defined and order.customerIp is not empty %}
+                                    <i class="bi bi-pc-display me-1"></i>{{ order.customerIp }}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <h5 class="mt-4">{{ 'sylius.ui.shipping_address'|trans }}</h5>
+                    <div class="border rounded p-3 mb-3" id="shipping-address">
+                        {{ order.shippingAddress ? address(order.shippingAddress) : '-' }}
+                    </div>
+
+                    <h5>{{ 'sylius.ui.billing_address'|trans }}</h5>
+                    <div class="border rounded p-3" id="billing-address">
+                        {{ order.billingAddress ? address(order.billingAddress) : '-' }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4" id="order-discount">
+                <div class="col-lg-12">
+                    <div class="card">
+                        <div class="card-body p-4">
+                            <div style="display: none;">
+                                {{ form_row(form.promotionCoupon) }}
+                                {{ form_row(form.shippingAddress) }}
+                                {{ form_row(form.billingAddress) }}
+                                {{ form_row(form.payments) }}
+                                {{ form_row(form.shipments) }}
+                            </div>
+                            {{ form_row(form.adjustments) }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# Render payment + shipment summary inline. The vendor template
+               relies on `{% hook 'item' %}` here but the plugin does not
+               configure twig-hook implementations for these contexts, so the
+               cards end up empty. Pull the method name + state straight off
+               the order objects, matching the markup used in the standard
+               admin order-show payment/shipment item templates. #}
+            {% import '@SyliusAdmin/shared/helper/money.html.twig' as money %}
+            {% from '@SyliusAdmin/order/macro/order_payment_state_label.html.twig' import label as payment_state_label %}
+            {% from '@SyliusAdmin/order/macro/order_shipping_state_label.html.twig' import label as shipment_state_label %}
+
+            <div class="row mb-4">
+                <div class="col-lg-6">
+                    <div class="card h-100">
+                        <div class="card-body p-4" id="payment-state">
                             <h5 class="card-title">{{ 'sylius.ui.payments'|trans }}</h5>
-                            <ul class="list-group list-group-flush" id="sylius-payments">
-                                {% for payment in order.payments %}
-                                    {% hook 'item' with { resource: order, payment } %}
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
+                            {% if order.hasPayments %}
+                                <ul class="list-group list-group-flush" id="sylius-payments">
+                                    {% for payment in order.payments %}
+                                        <li class="list-group-item d-flex justify-content-between align-items-center gap-3 px-0">
+                                            <span>
+                                                <strong>{{ payment.method.name }}</strong>
+                                                <span class="ms-2">{{ payment_state_label(payment.state) }}</span>
+                                            </span>
+                                            <strong>{{ money.format(payment.amount, payment.currencyCode) }}</strong>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% else %}
+                                <div class="text-muted">{{ 'sylius.ui.no_payments'|trans }}</div>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="col-lg-6">
-                <div class="card">
-                    <div class="card-body" id="shipping-state">
-                        {% if order.hasShipments %}
+                <div class="col-lg-6">
+                    <div class="card h-100">
+                        <div class="card-body p-4" id="shipping-state">
                             <h5 class="card-title">{{ 'sylius.ui.shipments'|trans }}</h5>
-                            <ul class="list-group list-group-flush" id="sylius-shipments">
-                                {% for shipment in order.shipments %}
-                                    {% hook 'item' with { shipment } %}
-                                {% endfor %}
-                            </ul>
-                        {% endif %}
+                            {% if order.hasShipments %}
+                                <ul class="list-group list-group-flush" id="sylius-shipments">
+                                    {% for shipment in order.shipments %}
+                                        <li class="list-group-item d-flex justify-content-between align-items-center gap-3 px-0">
+                                            <span>
+                                                <strong>{{ shipment.method.name }}</strong>
+                                                {% if shipment.method.zone is defined and shipment.method.zone is not null %}
+                                                    <span class="text-secondary ms-2">{{ shipment.method.zone }}</span>
+                                                {% endif %}
+                                            </span>
+                                            <span>{{ shipment_state_label(shipment.state) }}</span>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <div style="display: none">
-            {{ form_rest(form) }}
-        </div>
+            <div style="display: none">
+                {{ form_rest(form) }}
+            </div>
 
-        {{ form_end(form) }}
+            {{ form_end(form) }}
 
-        <hr>
+            <hr class="my-4">
 
-        <div class="d-flex gap-2">
-            <button type="submit"
-                    form="{{ form.vars.name }}"
-                    formaction="{{ path('sylius_admin_order_creation_order_create_back', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
-                    class="btn btn-secondary">
-                {{ 'sylius.ui.back'|trans }}
-            </button>
-            <button type="submit"
-                    form="{{ form.vars.name }}"
-                    formaction="{{ path('sylius_admin_order_creation_order_create_from_preview', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
-                    class="btn btn-success">
-                {{ 'sylius_admin_order_creation.ui.confirm'|trans }}
-            </button>
+            {# "Aktualisieren" reposts the form to the preview route so
+               discounts the admin adds *on* the preview (per-item
+               "Rabatt per Position" and order-level "Rabatt") are bound
+               to the order, run through the OrderProcessor, and re-
+               rendered with their effect on the totals. Without it the
+               admin sees the displayed total only update *after*
+               Bestätigen, when the order is already persisted. #}
+            <div class="d-flex gap-2">
+                <button type="submit"
+                        form="{{ form.vars.name }}"
+                        formaction="{{ path('sylius_admin_order_creation_order_create_back', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
+                        class="btn btn-secondary">
+                    {{ 'sylius.ui.back'|trans }}
+                </button>
+                <button type="submit"
+                        form="{{ form.vars.name }}"
+                        formaction="{{ path('sylius_admin_order_creation_order_preview', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
+                        class="btn btn-outline-primary">
+                    {{ 'sylius.ui.update'|trans }}
+                </button>
+                <button type="submit"
+                        form="{{ form.vars.name }}"
+                        formaction="{{ path('sylius_admin_order_creation_order_create_from_preview', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
+                        class="btn btn-primary">
+                    {{ 'sylius_admin_order_creation.ui.confirm'|trans }}
+                </button>
+            </div>
+            </div>
         </div>
     </div>
 {% endblock %}
@@ -161,23 +217,48 @@
     {{ parent() }}
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-            document.body.addEventListener("DOMNodeInserted", function (event) {
-                if (event.target.closest("#sylius_admin_order_creation_new_order_adjustments [data-form-collection='item']")) {
-                    document.querySelector("#sylius_admin_order_creation_new_order_adjustments [data-form-collection='add']").style.display = "none";
+            {# DOMNodeInserted / DOMNodeRemoved (legacy DOM Mutation Events)
+               are deprecated and removed in Chrome 129+. Use a scoped
+               MutationObserver per collection container instead, matching
+               the pattern already used in create.html.twig. The goal is
+               to hide the "Hinzufügen" / "Rabatt hinzufügen" button while
+               the collection already has an item (it caps at 1) and show
+               it again when the item is removed. #}
+            function observeSingleItemCollection(container) {
+                if (container === null) {
+                    return;
                 }
-                if (event.target.closest(".item-discount [data-form-collection='item']")) {
-                    event.target.closest(".item-discount").querySelector("[data-form-collection='add']").style.display = "none";
+                const addButton = container.querySelector('[data-form-collection="add"]');
+                if (addButton === null) {
+                    return;
                 }
-            });
 
-            document.body.addEventListener("DOMNodeRemoved", function (event) {
-                if (event.target.closest("#sylius_admin_order_creation_new_order_adjustments [data-form-collection='item']")) {
-                    document.querySelector("#sylius_admin_order_creation_new_order_adjustments [data-form-collection='add']").style.display = "block";
-                }
-                if (event.target.closest(".item-discount [data-form-collection='item']")) {
-                    event.target.closest(".item-discount").querySelector("[data-form-collection='add']").style.display = "block";
-                }
-            });
+                const observer = new MutationObserver(function (mutations) {
+                    const containsItemMutation = mutations.some(function (mutation) {
+                        return [].concat(Array.from(mutation.addedNodes), Array.from(mutation.removedNodes))
+                            .some(function (node) {
+                                return node.nodeType === Node.ELEMENT_NODE
+                                    && typeof node.matches === 'function'
+                                    && (node.matches('[data-form-collection="item"]') || node.querySelector?.('[data-form-collection="item"]') !== null);
+                            });
+                    });
+
+                    if (!containsItemMutation) {
+                        return;
+                    }
+
+                    const hasItem = container.querySelector('[data-form-collection="item"]') !== null;
+                    addButton.style.display = hasItem ? 'none' : '';
+                });
+
+                observer.observe(container, { childList: true, subtree: true });
+            }
+
+            // Order-level adjustment collection (single "Rabatt hinzufügen").
+            observeSingleItemCollection(document.querySelector('#sylius_admin_order_creation_new_order_adjustments'));
+
+            // Per-item discount collections (one ".item-discount" per order item).
+            document.querySelectorAll('.item-discount').forEach(observeSingleItemCollection);
         });
     </script>
 {% endblock %}
