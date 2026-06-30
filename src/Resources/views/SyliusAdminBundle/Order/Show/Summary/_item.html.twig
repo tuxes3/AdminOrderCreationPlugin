@@ -88,10 +88,8 @@
             <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
         {% endif %}
         {% if taxIncluded != 0 %}
-            <div class="text-secondary">
-                <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
-                <small>({{ 'sylius.ui.included_in_price'|trans }})</small>
-            </div>
+            <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
+            <small class="text-secondary">({{ 'sylius.ui.included_in_price'|trans }})</small>
         {% endif %}
     </td>
     <td class="text-end total">
