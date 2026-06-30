@@ -64,8 +64,14 @@
         {{ money.format(order.getAdjustmentsTotalRecursively(orderDiscountAdjustment), order.currencyCode) }}
     </td>
 </tr>
-<tr>
-    <td colspan="9" id="total" class="text-end fs-5">
+<tr class="table-light">
+    {# Bring back the visual prominence of the order total: vendor's
+       Semantic-UI `ui large header right aligned` rendered roughly at
+       h3 size and bold; our earlier `fs-5` shrunk it to h5 size which
+       made it disappear next to the other totals. Use `fs-3` plus a
+       light background row so the line clearly reads as the final
+       order total. #}
+    <td colspan="9" id="total" class="text-end fs-3 fw-semibold py-3">
         <strong>{{ 'sylius.ui.order_total'|trans }}</strong>:
         {{ money.format(order.total, order.currencyCode) }}
     </td>

@@ -1,7 +1,9 @@
-{# Override of admin-order-creation-plugin item row: left-aligned cells,
-   Bootstrap-only markup (the upstream template still uses Semantic UI
-   classes "single line", "right aligned", "ui header" that no longer
-   ship with Sylius 2.x), proper paddings. #}
+{# Override of admin-order-creation-plugin item row: Bootstrap markup
+   instead of Semantic UI ("single line", "ui header", "right aligned"
+   that no longer ship with Sylius 2.x), tighter image + name layout
+   so the product cell stays readable inside the cramped 9-column
+   summary table. Amount cells use `.amount-cell` (white-space: nowrap)
+   so prices stay on one line. #}
 {% import "@SyliusAdmin/Common/Macro/money.html.twig" as money %}
 {% macro productName(item) %}
     {{ ((item.variant.product.brand ? item.variant.product.brand.value ~ ' ' : '') ~ item.productName) | trim }}
@@ -33,7 +35,7 @@
 {% set taxExcluded = sylius_admin_order_unit_tax_excluded(item) %}
 
 <tr>
-    <td class="text-start py-2">
+    <td class="text-start product-cell">
         <div class="d-flex align-items-center gap-2">
             {% if product.imagesByType('thumbnail') is not empty %}
                 {% set path = product.imagesByType('thumbnail').first.path|imagine_filter(filter|default('sylius_admin_product_thumbnail')) %}
@@ -43,7 +45,7 @@
                 {% set path = asset('assets/admin/img/50x50.png') %}
             {% endif %}
 
-            <img src="{{ path }}" alt="" class="rounded border" style="width:48px;height:48px;object-fit:cover;" />
+            <img src="{{ path }}" alt="" class="rounded border flex-shrink-0" style="width:40px;height:40px;object-fit:cover;" />
             <div class="d-flex flex-column">
                 {% set productName = _self.productName(item) %}
                 <span class="sylius-product-name fw-semibold" title="{{ productName }}">{{ productName }}</span>
@@ -72,12 +74,25 @@
     <td class="text-end subtotal">
         {{ money.format(subtotal, order.currencyCode) }}
     </td>
+    {# Vendor template (and the standard sylius admin order show) renders
+       both tax-excluded and tax-included blocks unconditionally, relying
+       on a `.tax-disabled` semantic-ui class that no longer ships in 2.x
+       to hide whichever branch does not apply. The leftover ALWAYS shows
+       both values, producing a confusing "0.00 CHF / 0.00 CHF / (Im Preis
+       enthalten)" stack on tax-included channels where the item carries
+       no tax adjustments at all. Pick exactly one branch based on which
+       of the two helpers returns a non-zero amount; fall back to a single
+       "0.00 CHF" when both are zero. #}
     <td class="text-end tax">
-        <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
-        <div class="tax-disabled">
-            <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
-            <small class="text-muted">({{ 'sylius.ui.included_in_price'|trans }})</small>
-        </div>
+        {% if taxExcluded != 0 or taxIncluded == 0 %}
+            <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
+        {% endif %}
+        {% if taxIncluded != 0 %}
+            <div class="text-secondary">
+                <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
+                <small>({{ 'sylius.ui.included_in_price'|trans }})</small>
+            </div>
+        {% endif %}
     </td>
     <td class="text-end total">
         {{ money.format(item.total, order.currencyCode) }}

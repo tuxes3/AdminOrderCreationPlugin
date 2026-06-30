@@ -1,19 +1,80 @@
-{# Override of admin-order-creation-plugin summary: left-aligned values
-   (the upstream template centres every column), tighter heading row,
-   wider product column. #}
+{# Override of admin-order-creation-plugin summary table. Sylius 2.x
+   uses Bootstrap + Tabler whose defaults give every column the same
+   base padding/font as the rest of the admin -- which is too generous
+   for the 9-column order summary inside a `.col-lg-8` card, where the
+   product column ends up squeezed to ~80 px and long names wrap one
+   word per line. Drop the font + padding the way the order show page
+   does (`card-table` + smaller header font), keep auto layout so each
+   column gets the width it actually needs, and let the .table-responsive
+   wrapper provide horizontal scroll if a viewport ever truly cannot
+   fit the table. #}
+<style>
+    {# 9 columns in a `.col-lg-8` card barely fit -- with auto-layout
+       and nowrap amount cells the table grew wider than its container
+       and triggered the .table-responsive horizontal scroll. Switch
+       to `table-layout: fixed` with explicit percentage widths so the
+       table always matches its container, and let both header and
+       body content wrap when the column is narrower than the content
+       (which is what the old Sylius 1.x semantic-ui table also did:
+       headers truncated/wrapped, no horizontal scroll). #}
+    .order-summary-table {
+        font-size: 0.75rem;
+        table-layout: fixed;
+        width: 100%;
+    }
+    .order-summary-table > :not(caption) > * > * {
+        padding: 0.4rem 0.5rem;
+    }
+    .order-summary-table thead th {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        background-color: var(--tblr-bg-surface-secondary, #f8fafc);
+        {# Tabler's default `.table thead th` rule sets
+           color: var(--tblr-secondary), turning every table header grey.
+           In the old Sylius 1.x admin (Semantic UI) headers were black --
+           override the Tabler default with the regular body colour. #}
+        color: var(--tblr-body-color, #1f2937);
+        {# Beat Tabler's `.table thead th { white-space: nowrap }` so the
+           long captions ("Relativer Bestellposten Rabatt - %", ...)
+           wrap onto two/three lines instead of forcing horizontal scroll. #}
+        white-space: normal;
+        word-break: break-word;
+        vertical-align: middle;
+    }
+    .order-summary-table tbody td,
+    .order-summary-table tfoot td,
+    .order-summary-table tfoot th {
+        vertical-align: middle;
+        word-break: break-word;
+    }
+    .order-summary-table .col-product { width: 22%; }
+    .order-summary-table .col-amount  { width: 9%; }
+    .order-summary-table .col-qty     { width: 6%; }
+    .order-summary-table .col-tax     { width: 12%; }
+</style>
+
 <div class="table-responsive">
-    <table class="table table-bordered table-sm table-striped align-middle">
-        <thead class="table-light">
+    <table class="table table-bordered table-sm align-middle order-summary-table">
+        <thead>
         <tr>
-            <th class="text-start w-25">{{ 'sylius.ui.order_item_product'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.unit_price'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.item_discount'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.distributed_order_discount'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.quantity'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.subtotal'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.tax'|trans }}</th>
-            <th class="text-end">{{ 'sylius.ui.total'|trans }}</th>
+            <th class="text-start col-product">{{ 'sylius.ui.order_item_product'|trans }}</th>
+            <th class="text-end col-amount">{{ 'sylius.ui.unit_price'|trans }}</th>
+            {# Use the project's existing translation keys with the
+               descriptive German labels ("Relativer Bestellposten Rabatt
+               – %", "Absoluter Bestellposten Rabatt – CHF") -- the
+               vendor 2.x port switched to the shorter sylius.ui.*
+               standard keys ("Artikelrabatt", "Verteilter Bestellrabatt")
+               but the team is used to the longer wording from the old
+               Sylius 1.x admin. #}
+            <th class="text-end col-amount">{{ 'app.admin.order_item_discount'|trans }}</th>
+            <th class="text-end col-amount">{{ 'app.admin.distributed_order_discount'|trans }}</th>
+            <th class="text-end col-amount">{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
+            <th class="text-end col-qty">{{ 'sylius.ui.quantity'|trans }}</th>
+            <th class="text-end col-amount">{{ 'sylius.ui.subtotal'|trans }}</th>
+            <th class="text-end col-tax">{{ 'sylius.ui.tax'|trans }}</th>
+            <th class="text-end col-amount">{{ 'sylius.ui.total'|trans }}</th>
         </tr>
         </thead>
         <tbody>
@@ -21,7 +82,7 @@
             {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_item.html.twig' with {'item': order.items.get(loop.index0)} %}
 
             <tr class="item-discount">
-                <td colspan="9" class="text-start py-3">
+                <td colspan="9" class="text-start py-2">
                     {{ form_row(item_form.adjustments) }}
                 </td>
             </tr>
