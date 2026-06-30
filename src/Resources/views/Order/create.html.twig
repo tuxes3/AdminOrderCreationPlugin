@@ -14,13 +14,28 @@
 
 {% block body %}
     {% hook 'add_admin.custom' %}
+    {# Mirror the standard Sylius CRUD layout (see e.g. the "Lager" page,
+       @SyliusAdmin/shared/crud/common/content.html.twig + content/header.html.twig
+       + content/header/title_block.html.twig): the `data-sticky-header`
+       attribute is what the admin's sticky-header IntersectionObserver
+       hooks onto to apply the white-background + shadow once the header
+       leaves the viewport while scrolling. The previous nested
+       `.row.g-2.align-items-center > .col` layout collapsed the gap
+       between the breadcrumb and the H1 and prevented the sticky
+       background from kicking in. #}
     <div class="page-wrapper">
-        <div class="page-header d-print-none">
+        <div class="page-header d-print-none" data-sticky-header>
             <div class="container-xl">
-                <div class="row g-2 align-items-center">
-                    <div class="col">
-                        {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_breadcrumb.html.twig' %}
-                        <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_breadcrumb.html.twig' %}
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

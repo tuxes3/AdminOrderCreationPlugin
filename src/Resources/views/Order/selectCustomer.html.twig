@@ -5,13 +5,23 @@
 
 {% block body %}
     {% hook 'add_admin.custom' %}
+    {# Mirror the standard Sylius CRUD page-header layout so the admin's
+       sticky-header IntersectionObserver applies the white background while
+       scrolling and the breadcrumb / title spacing stays consistent with
+       the rest of the admin (see e.g. the "Lager" page). #}
     <div class="page-wrapper">
-        <div class="page-header d-print-none">
+        <div class="page-header d-print-none" data-sticky-header>
             <div class="container-xl">
-                <div class="row g-2 align-items-center">
-                    <div class="col">
-                        <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
-                        <div class="text-muted mt-1">{{ 'sylius_admin_order_creation.ui.customer_selection'|trans }}</div>
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                                    <div class="text-muted">{{ 'sylius_admin_order_creation.ui.customer_selection'|trans }}</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

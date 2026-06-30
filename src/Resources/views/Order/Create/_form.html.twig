@@ -1,6 +1,31 @@
 {# Sylius admin-order-creation-plugin override: cancel-label renamed,
    accordion spacing, padding around collection rows so positions are
    visually separated. #}
+
+{# Tabler-styled accordion items are designed to sit flush and share borders
+   (`border-top: 0` on `:not(:first-of-type)`, only the first/last item get
+   the outer border-radius). Once we add `mb-3` between them to break the
+   stack into visually separated cards, that default leaves items 2..n
+   without a top border and without rounded corners. Re-enable a full
+   border and the outer radius on every item, scoped to #orderAccordion.
+   Uses Tabler's CSS variables (--tblr-accordion-border-color,
+   --tblr-accordion-border-radius, --tblr-border-width) -- the Bootstrap
+   `--bs-accordion-*` aliases don't exist in this admin build. #}
+<style>
+    #orderAccordion .accordion-item {
+        border-top: var(--tblr-border-width) solid var(--tblr-accordion-border-color);
+        border-radius: var(--tblr-accordion-border-radius);
+    }
+    #orderAccordion .accordion-item .accordion-button {
+        border-top-left-radius: var(--tblr-accordion-inner-border-radius);
+        border-top-right-radius: var(--tblr-accordion-inner-border-radius);
+    }
+    #orderAccordion .accordion-item .accordion-button.collapsed {
+        border-bottom-left-radius: var(--tblr-accordion-inner-border-radius);
+        border-bottom-right-radius: var(--tblr-accordion-inner-border-radius);
+    }
+</style>
+
 <div class="card p-4 mb-4">
     {{ form_start(form, {'action': action, 'attr': {'class': 'needs-validation', 'novalidate': 'novalidate'}}) }}
 
