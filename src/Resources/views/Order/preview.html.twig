@@ -181,12 +181,25 @@
 
             <hr class="my-4">
 
+            {# "Aktualisieren" reposts the form to the preview route so
+               discounts the admin adds *on* the preview (per-item
+               "Rabatt per Position" and order-level "Rabatt") are bound
+               to the order, run through the OrderProcessor, and re-
+               rendered with their effect on the totals. Without it the
+               admin sees the displayed total only update *after*
+               Bestätigen, when the order is already persisted. #}
             <div class="d-flex gap-2">
                 <button type="submit"
                         form="{{ form.vars.name }}"
                         formaction="{{ path('sylius_admin_order_creation_order_create_back', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
                         class="btn btn-secondary">
                     {{ 'sylius.ui.back'|trans }}
+                </button>
+                <button type="submit"
+                        form="{{ form.vars.name }}"
+                        formaction="{{ path('sylius_admin_order_creation_order_preview', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
+                        class="btn btn-outline-primary">
+                    {{ 'sylius.ui.update'|trans }}
                 </button>
                 <button type="submit"
                         form="{{ form.vars.name }}"
