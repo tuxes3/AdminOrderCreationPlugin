@@ -28,8 +28,8 @@
     .order-summary-table thead th {
         font-size: 0.6875rem;
         font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
+        text-transform: none;
+        letter-spacing: 0;
         background-color: var(--tblr-bg-surface-secondary, #f8fafc);
         {# Tabler's default `.table thead th` rule sets
            color: var(--tblr-secondary), turning every table header grey.
@@ -37,44 +37,94 @@
            override the Tabler default with the regular body colour. #}
         color: var(--tblr-body-color, #1f2937);
         {# Beat Tabler's `.table thead th { white-space: nowrap }` so the
-           long captions ("Relativer Bestellposten Rabatt - %", ...)
-           wrap onto two/three lines instead of forcing horizontal scroll. #}
+           long captions ("Verteilter Bestellrabatt", ...) wrap. Without
+           UPPERCASE + letter-spacing the captions fit 10-11 chars per
+           line, and `overflow-wrap: break-word` wraps preferably at
+           word boundaries (the previous `word-break: break-word` broke
+           mid-word even when a space was available). No `hyphens: auto`
+           on purpose -- with the wider column widths below, every
+           caption either fits on one line ("Menge", "Stückpreis") or
+           breaks cleanly at the inter-word space ("Verteilter /
+           Bestellrabatt", "Rabattierter / Stückpreis"), so the
+           soft-hyphen fallback was producing unnecessary "Men-ge" /
+           "Stück-preis" splits. The 2-line ellipsis clamp + the
+           `title=""` tooltip handle the truly long compounds. #}
         white-space: normal;
-        word-break: break-word;
+        overflow-wrap: break-word;
         vertical-align: middle;
+    }
+    {# Force every header caption onto a single line: anything wider
+       than the cell ("Artikelrabatt", "Zwischensumme", "Verteilter
+       Bestellrabatt", ...) gets truncated with an ellipsis, and the
+       full label is reachable via the native `title` tooltip on the
+       <th>. Classic `white-space: nowrap` + `text-overflow: ellipsis`
+       (no `-webkit-line-clamp`) — clamp would need `display: -webkit-box`
+       which, set on the <th>, drops the cell out of the table grid;
+       set on a child span here it would work too, but `nowrap` is the
+       simpler one-liner. The span keeps it scoped to header cells so
+       body / footer wrapping is unaffected. #}
+    .order-summary-table thead th .th-label-clamp {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
     .order-summary-table tbody td,
     .order-summary-table tfoot td,
     .order-summary-table tfoot th {
         vertical-align: middle;
-        word-break: break-word;
+        overflow-wrap: break-word;
     }
-    .order-summary-table .col-product { width: 22%; }
-    .order-summary-table .col-amount  { width: 9%; }
-    .order-summary-table .col-qty     { width: 6%; }
+    {# Column-width budget (must sum to 100% under `table-layout: fixed`):
+       col-product 20 + 6 × col-amount 10 + col-qty 8 + col-tax 12 = 100.
+       The amount columns at 10 % are wide enough to fit "Verteilter /
+       Bestellrabatt" and "Rabattierter / Stückpreis" cleanly in two
+       lines; col-qty at 8 % keeps "Menge" on a single line. #}
+    .order-summary-table .col-product { width: 20%; }
+    .order-summary-table .col-amount  { width: 10%; }
+    .order-summary-table .col-qty     { width: 8%; }
     .order-summary-table .col-tax     { width: 12%; }
 </style>
 
 <div class="table-responsive">
     <table class="table table-bordered table-sm align-middle order-summary-table">
-        <thead>
+        {# `lang="de"` enables `hyphens: auto` on the headers (the browser
+           only hyphenates text whose language it knows). The summary
+           caption is always German in this admin, so hard-code it here
+           rather than mirroring `app.request.locale`. #}
+        <thead lang="de">
         <tr>
-            <th class="text-start col-product">{{ 'sylius.ui.order_item_product'|trans }}</th>
-            <th class="text-end col-amount">{{ 'sylius.ui.unit_price'|trans }}</th>
-            {# Use the project's existing translation keys with the
-               descriptive German labels ("Relativer Bestellposten Rabatt
-               – %", "Absoluter Bestellposten Rabatt – CHF") -- the
-               vendor 2.x port switched to the shorter sylius.ui.*
-               standard keys ("Artikelrabatt", "Verteilter Bestellrabatt")
-               but the team is used to the longer wording from the old
-               Sylius 1.x admin. #}
-            <th class="text-end col-amount">{{ 'app.admin.order_item_discount'|trans }}</th>
-            <th class="text-end col-amount">{{ 'app.admin.distributed_order_discount'|trans }}</th>
-            <th class="text-end col-amount">{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
-            <th class="text-end col-qty">{{ 'sylius.ui.quantity'|trans }}</th>
-            <th class="text-end col-amount">{{ 'sylius.ui.subtotal'|trans }}</th>
-            <th class="text-end col-tax">{{ 'sylius.ui.tax'|trans }}</th>
-            <th class="text-end col-amount">{{ 'sylius.ui.total'|trans }}</th>
+            {% set product_label = 'sylius.ui.order_item_product'|trans %}
+            {% set unit_price_label = 'sylius.ui.unit_price'|trans %}
+            {% set item_discount_label = 'sylius.ui.item_discount'|trans %}
+            {% set distributed_order_discount_label = 'sylius.ui.distributed_order_discount'|trans %}
+            {% set discounted_unit_price_label = 'sylius.ui.discounted_unit_price'|trans %}
+            {% set quantity_label = 'sylius.ui.quantity'|trans %}
+            {% set subtotal_label = 'sylius.ui.subtotal'|trans %}
+            {% set tax_label = 'sylius.ui.tax'|trans %}
+            {% set total_label = 'sylius.ui.total'|trans %}
+
+            {# Mirror each header into a `title` attribute so the full
+               label is reachable as a native tooltip when the wrapped
+               column text becomes hard to scan at a glance -- needed
+               especially for captions that exceed the 2-line clamp
+               (`.th-label-clamp`) and end with an ellipsis. #}
+            <th class="text-start col-product" title="{{ product_label }}"><span class="th-label-clamp">{{ product_label }}</span></th>
+            <th class="text-end col-amount" title="{{ unit_price_label }}"><span class="th-label-clamp">{{ unit_price_label }}</span></th>
+            {# Use the Sylius 2.x standard keys -- they describe the data
+               accurately (both columns are CHF amounts of different
+               adjustment types: per-unit promo + manual item discount
+               in column 3, distributed order-level promo in column 4),
+               unlike the project's older "Relativer ... – %" / "Absoluter
+               ... – CHF" labels which falsely suggested one column was
+               a percentage. #}
+            <th class="text-end col-amount" title="{{ item_discount_label }}"><span class="th-label-clamp">{{ item_discount_label }}</span></th>
+            <th class="text-end col-amount" title="{{ distributed_order_discount_label }}"><span class="th-label-clamp">{{ distributed_order_discount_label }}</span></th>
+            <th class="text-end col-amount" title="{{ discounted_unit_price_label }}"><span class="th-label-clamp">{{ discounted_unit_price_label }}</span></th>
+            <th class="text-end col-qty" title="{{ quantity_label }}"><span class="th-label-clamp">{{ quantity_label }}</span></th>
+            <th class="text-end col-amount" title="{{ subtotal_label }}"><span class="th-label-clamp">{{ subtotal_label }}</span></th>
+            <th class="text-end col-tax" title="{{ tax_label }}"><span class="th-label-clamp">{{ tax_label }}</span></th>
+            <th class="text-end col-amount" title="{{ total_label }}"><span class="th-label-clamp">{{ total_label }}</span></th>
         </tr>
         </thead>
         <tbody>
