@@ -9,26 +9,38 @@
 {% block body %}
     {% hook 'add_admin.custom' %}
     {% set order = form.vars.data %}
+    {# Match the standard Sylius CRUD page-header layout (see create.html.twig
+       and @SyliusAdmin/shared/crud/common/content/header.html.twig): the
+       `data-sticky-header` attribute is required for the admin's
+       IntersectionObserver to apply the white sticky background while
+       scrolling, and the `row mt-3 row-gap-2` layout keeps breadcrumb
+       and title block spacing consistent with the rest of the admin. #}
     <div class="page-wrapper">
-        <div class="page-header d-print-none">
+        <div class="page-header d-print-none" data-sticky-header>
             <div class="container-xl">
-                <div class="row g-2 align-items-center">
-                    <div class="col">
-                        <h1 class="page-title">{{ 'sylius_admin_order_creation.ui.order_preview'|trans }}</h1>
-                        <div class="text-muted mt-2">
-                            <ul class="list-inline mb-0">
-                                <li class="list-inline-item" id="sylius-order-currency">{{ order.currencyCode }}</li>
-                                <li class="list-inline-item" id="sylius-order-state">
-                                    {% from '@SyliusAdmin/order/macro/order_state_label.html.twig' import label %}
-                                    {{ label(order.state) }}
-                                </li>
-                                <li class="list-inline-item" id="sylius-order-locale-code">{{ order.localeCode|locale_name }}</li>
-                                <li class="list-inline-item">
-                                    {{ 'sylius.ui.purchased_from'|trans }}
-                                    <span class="badge rounded-pill" style="background-color: {{ order.channel.color }}"></span>
-                                    <strong>{{ order.channel }}</strong>
-                                </li>
-                            </ul>
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius_admin_order_creation.ui.order_preview'|trans }}</h1>
+                                    <div class="text-muted">
+                                        <ul class="list-inline mb-0">
+                                            <li class="list-inline-item" id="sylius-order-currency">{{ order.currencyCode }}</li>
+                                            <li class="list-inline-item" id="sylius-order-state">
+                                                {% from '@SyliusAdmin/order/macro/order_state_label.html.twig' import label %}
+                                                {{ label(order.state) }}
+                                            </li>
+                                            <li class="list-inline-item" id="sylius-order-locale-code">{{ order.localeCode|locale_name }}</li>
+                                            <li class="list-inline-item">
+                                                {{ 'sylius.ui.purchased_from'|trans }}
+                                                <span class="badge rounded-pill" style="background-color: {{ order.channel.color }}"></span>
+                                                <strong>{{ order.channel }}</strong>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
