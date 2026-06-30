@@ -17,6 +17,7 @@
             <argument type="service" id="Sylius\AdminOrderCreationPlugin\Factory\OrderFactory" />
             <argument type="service" id="form.factory" />
             <argument type="service" id="sylius.order_processing.order_processor" />
+            <argument type="service" id="sylius.factory.order_item_unit" />
             <argument type="service" id="twig" />
         </service>
 

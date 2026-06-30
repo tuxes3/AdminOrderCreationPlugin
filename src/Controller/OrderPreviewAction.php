@@ -6,6 +6,7 @@ namespace Sylius\AdminOrderCreationPlugin\Controller;
 
 use Sylius\AdminOrderCreationPlugin\Factory\OrderFactoryInterface;
 use Sylius\AdminOrderCreationPlugin\Form\Type\NewOrderType;
+use Sylius\Component\Order\Factory\OrderItemUnitFactoryInterface;
 use Sylius\Component\Order\Model\OrderInterface;
 use Sylius\Component\Order\Processor\OrderProcessorInterface;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -24,6 +25,9 @@ final class OrderPreviewAction
     /** @var OrderProcessorInterface */
     private $orderProcessor;
 
+    /** @var OrderItemUnitFactoryInterface */
+    private $orderItemUnitFactory;
+
     /** @var Environment */
     private $twig;
 
@@ -31,11 +35,13 @@ final class OrderPreviewAction
         OrderFactoryInterface $orderFactory,
         FormFactoryInterface $formFactory,
         OrderProcessorInterface $orderProcessor,
+        OrderItemUnitFactoryInterface $orderItemUnitFactory,
         Environment $twig,
     ) {
         $this->orderFactory = $orderFactory;
         $this->formFactory = $formFactory;
         $this->orderProcessor = $orderProcessor;
+        $this->orderItemUnitFactory = $orderItemUnitFactory;
         $this->twig = $twig;
     }
 
@@ -52,16 +58,35 @@ final class OrderPreviewAction
 
         /** @var OrderInterface $order */
         $order = $form->handleRequest($request)->getData();
-        $this->orderProcessor->process($order);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $this->ensureOrderItemUnits($order);
+            $this->orderProcessor->process($order);
+
             return new Response($this->twig->render('@SyliusAdminOrderCreationPlugin/Order/preview.html.twig', [
                 'form' => $form->createView(),
             ]));
         }
 
+        $this->orderProcessor->process($order);
+
         return new Response($this->twig->render('@SyliusAdminOrderCreationPlugin/Order/create.html.twig', [
             'form' => $form->createView(),
         ]));
+    }
+
+    private function ensureOrderItemUnits(OrderInterface $order): void
+    {
+        foreach ($order->getItems() as $item) {
+            if ($item->getUnits()->count() === $item->getQuantity()) {
+                continue;
+            }
+
+            $targetQuantity = $item->getQuantity();
+            $item->setQuantity(0);
+            for ($i = 0; $i < $targetQuantity; ++$i) {
+                $this->orderItemUnitFactory->createForItem($item);
+            }
+        }
     }
 }
