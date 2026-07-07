@@ -99,21 +99,18 @@
                 </div>
             </div>
 
-            <div class="row mb-4" id="order-discount">
-                <div class="col-lg-12">
-                    <div class="card">
-                        <div class="card-body p-4">
-                            <div style="display: none;">
-                                {{ form_row(form.promotionCoupon) }}
-                                {{ form_row(form.shippingAddress) }}
-                                {{ form_row(form.billingAddress) }}
-                                {{ form_row(form.payments) }}
-                                {{ form_row(form.shipments) }}
-                            </div>
-                            {{ form_row(form.adjustments) }}
-                        </div>
-                    </div>
-                </div>
+            {# Order-level manual CHF discounts are no longer offered on the
+               preview -- discounts are managed exclusively via the order
+               edit flow, where they are applied as percentage adjustments
+               at the unit level. Render the collection hidden alongside
+               the other technical fields so the form still validates. #}
+            <div style="display: none;">
+                {{ form_row(form.promotionCoupon) }}
+                {{ form_row(form.shippingAddress) }}
+                {{ form_row(form.billingAddress) }}
+                {{ form_row(form.payments) }}
+                {{ form_row(form.shipments) }}
+                {{ form_row(form.adjustments) }}
             </div>
 
             {# Render payment + shipment summary inline. The vendor template
@@ -181,25 +178,17 @@
 
             <hr class="my-4">
 
-            {# "Aktualisieren" reposts the form to the preview route so
-               discounts the admin adds *on* the preview (per-item
-               "Rabatt per Position" and order-level "Rabatt") are bound
-               to the order, run through the OrderProcessor, and re-
-               rendered with their effect on the totals. Without it the
-               admin sees the displayed total only update *after*
-               Bestätigen, when the order is already persisted. #}
+            {# The "Aktualisieren" button existed to re-post the preview so
+               newly added discounts would be recomputed by the OrderProcessor.
+               Since manual CHF discounts on the preview are no longer offered
+               (see hidden `form.adjustments` above), there is nothing to
+               recompute and the button was dropped. #}
             <div class="d-flex gap-2">
                 <button type="submit"
                         form="{{ form.vars.name }}"
                         formaction="{{ path('sylius_admin_order_creation_order_create_back', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
                         class="btn btn-secondary">
                     {{ 'sylius.ui.back'|trans }}
-                </button>
-                <button type="submit"
-                        form="{{ form.vars.name }}"
-                        formaction="{{ path('sylius_admin_order_creation_order_preview', {'customerId': app.request.attributes.get('customerId'), 'channelCode': app.request.attributes.get('channelCode')}) }}"
-                        class="btn btn-outline-primary">
-                    {{ 'sylius.ui.update'|trans }}
                 </button>
                 <button type="submit"
                         form="{{ form.vars.name }}"
@@ -213,52 +202,7 @@
     </div>
 {% endblock %}
 
-{% block javascripts %}
-    {{ parent() }}
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            {# DOMNodeInserted / DOMNodeRemoved (legacy DOM Mutation Events)
-               are deprecated and removed in Chrome 129+. Use a scoped
-               MutationObserver per collection container instead, matching
-               the pattern already used in create.html.twig. The goal is
-               to hide the "Hinzufügen" / "Rabatt hinzufügen" button while
-               the collection already has an item (it caps at 1) and show
-               it again when the item is removed. #}
-            function observeSingleItemCollection(container) {
-                if (container === null) {
-                    return;
-                }
-                const addButton = container.querySelector('[data-form-collection="add"]');
-                if (addButton === null) {
-                    return;
-                }
-
-                const observer = new MutationObserver(function (mutations) {
-                    const containsItemMutation = mutations.some(function (mutation) {
-                        return [].concat(Array.from(mutation.addedNodes), Array.from(mutation.removedNodes))
-                            .some(function (node) {
-                                return node.nodeType === Node.ELEMENT_NODE
-                                    && typeof node.matches === 'function'
-                                    && (node.matches('[data-form-collection="item"]') || node.querySelector?.('[data-form-collection="item"]') !== null);
-                            });
-                    });
-
-                    if (!containsItemMutation) {
-                        return;
-                    }
-
-                    const hasItem = container.querySelector('[data-form-collection="item"]') !== null;
-                    addButton.style.display = hasItem ? 'none' : '';
-                });
-
-                observer.observe(container, { childList: true, subtree: true });
-            }
-
-            // Order-level adjustment collection (single "Rabatt hinzufügen").
-            observeSingleItemCollection(document.querySelector('#sylius_admin_order_creation_new_order_adjustments'));
-
-            // Per-item discount collections (one ".item-discount" per order item).
-            document.querySelectorAll('.item-discount').forEach(observeSingleItemCollection);
-        });
-    </script>
-{% endblock %}
+{# The MutationObserver that hid the "Rabatt hinzufügen" button after a
+   single adjustment was added is no longer needed: the button has been
+   removed from the theme entirely (see itemCollectionTheme.html.twig).
+   Falling back to `{{ parent() }}` keeps the layout's base scripts. #}
