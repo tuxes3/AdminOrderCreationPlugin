@@ -14,20 +14,41 @@
 
 {% block body %}
     {% hook 'add_admin.custom' %}
+    {# Mirror the standard Sylius CRUD layout (see e.g. the "Lager" page,
+       @SyliusAdmin/shared/crud/common/content.html.twig + content/header.html.twig
+       + content/header/title_block.html.twig): the `data-sticky-header`
+       attribute is what the admin's sticky-header IntersectionObserver
+       hooks onto to apply the white-background + shadow once the header
+       leaves the viewport while scrolling. The previous nested
+       `.row.g-2.align-items-center > .col` layout collapsed the gap
+       between the breadcrumb and the H1 and prevented the sticky
+       background from kicking in. #}
     <div class="page-wrapper">
-        <div class="row mb-3">
-            <div class="col">
-                <h1 class="h3">
-                    <i class="bi bi-plus-circle me-2"></i>{{ 'sylius.ui.new_order'|trans }}
-                </h1>
+        <div class="page-header d-print-none" data-sticky-header>
+            <div class="container-xl">
                 {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_breadcrumb.html.twig' %}
+                <div class="row mt-3 row-gap-2">
+                    <div class="col-12 col-md">
+                        <div class="d-md-flex gap-2 align-items-center">
+                            <div class="d-flex gap-3 align-items-center">
+                                <div class="d-flex flex-column gap-2">
+                                    <h1 class="page-title">{{ 'sylius.ui.new_order'|trans }}</h1>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-        {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_form.html.twig' with {
-            'action': path('sylius_admin_order_creation_order_preview', {'customerId': customer_id, 'channelCode': channel_code})
-        } %}
-    </div>
 
+        <div class="page-body">
+            <div class="container-xl">
+                {% include '@SyliusAdminOrderCreationPlugin/Order/Create/_form.html.twig' with {
+                    'action': path('sylius_admin_order_creation_order_preview', {'customerId': customer_id, 'channelCode': channel_code})
+                } %}
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
 {% block javascripts %}
@@ -61,18 +82,25 @@
                 loadAvailableShippingMethods();
             });
 
-            document.querySelector('#shipmentsAndPaymentsTab').addEventListener('click', function(e) {
-                const shipmentsAndPayments = document.querySelector('#shipmentsAndPayments');
-                if (canShippingMethodBeProvided()) {
-                    shipmentsAndPayments.querySelector('.invalid-data-message').style.display = 'none';
-                } else {
-                    shipmentsAndPayments.querySelector('.invalid-data-message').style.display = 'block';
-                }
+            {# The vendor template wires the shipping-method refresh to a
+               tab click (#shipmentsAndPaymentsTab) but our override moved
+               the shipments + payments section into a bootstrap 5
+               accordion item (see _form.html.twig). Listen for the
+               accordion's native `shown.bs.collapse` event instead, so the
+               handler fires when the panel actually opens. #}
+            const shipmentsCollapse = document.querySelector('#collapseShipments');
+            if (shipmentsCollapse !== null) {
+                shipmentsCollapse.addEventListener('shown.bs.collapse', function() {
+                    const invalidDataMessage = shipmentsCollapse.querySelector('.invalid-data-message');
+                    if (invalidDataMessage !== null) {
+                        invalidDataMessage.style.display = canShippingMethodBeProvided() ? 'none' : 'block';
+                    }
 
-                if (shipmentsAndPayments.querySelectorAll('select').length !== 0) {
-                    loadAvailableShippingMethods();
-                }
-            });
+                    if (shipmentsCollapse.querySelectorAll('select').length !== 0) {
+                        loadAvailableShippingMethods();
+                    }
+                });
+            }
 
             document.querySelectorAll('[data-form-collection="item"] .sylius-autocomplete.dropdown').forEach(element => {
                 element.querySelector('input[type="hidden"]').value && (element.textContent = element.querySelector('input[type="hidden"]').value);
@@ -88,30 +116,85 @@
 
                 Routing.setScheme(location.protocol.replace(':', ''));
 
-                fetch(Routing.generate(
+                {# The route is configured as GET (see vendor's ajax.yml) and
+                   the controller's preparator calls form->handleRequest(),
+                   which on GET reads from $request->query (the URL query
+                   string), not the body. Per Fetch spec, browsers drop the
+                   body on GET, so the vendor's `body: new URLSearchParams(...)`
+                   was silently lost and the preparator saw an empty order
+                   -- producing either no available shipping methods or the
+                   wrong ones. Append the form payload to the URL instead. #}
+                const shippingMethodsUrl = Routing.generate(
                     'sylius_admin_order_creation_ajax_provide_available_shipping_methods',
                     { 'customerId': '{{ customer_id }}', 'channelCode': '{{ channel_code }}', 'shipmentNumber': '0' },
                     true
-                ), {
+                );
+                const formPayload = new URLSearchParams(new FormData(form)).toString();
+                const shippingMethodsUrlWithPayload = shippingMethodsUrl + (shippingMethodsUrl.includes('?') ? '&' : '?') + formPayload;
+
+                fetch(shippingMethodsUrlWithPayload, {
                     method: "GET",
                     headers: {
                         "Accept": "application/json"
-                    },
-                    body: new URLSearchParams(new FormData(form))
+                    }
                 })
                     .then(response => response.json())
                     .then(data => {
-                        let lastShipment = document.querySelector('#sylius_admin_order_creation_new_order_shipments [data-form-collection="list"] [data-form-collection="item"]:last-child');
-                        let selectBody = '';
-
-                        for (const key in data) {
-                            selectBody += `<option value="${key}">${data[key]}</option>`;
+                        const lastShipment = document.querySelector('#sylius_admin_order_creation_new_order_shipments [data-form-collection="list"] [data-form-collection="item"]:last-child');
+                        if (lastShipment === null) {
+                            form.classList.remove('loading');
+                            return;
                         }
 
-                        lastShipment.querySelector('select').innerHTML = selectBody;
+                        const select = lastShipment.querySelector('select');
+                        if (select === null) {
+                            form.classList.remove('loading');
+                            return;
+                        }
+
+                        {# Defensive: if the server returns an empty list,
+                           do NOT wipe the existing server-rendered options.
+                           This happens e.g. when the URL exceeds Apache's
+                           LimitRequestLine, when handleRequest() cannot
+                           reconstruct the order from the GET query string,
+                           or simply when the resolver genuinely finds no
+                           methods. Dropping the preselected method (e.g.
+                           "PostPac Priority") in any of those cases leaves
+                           the user with a blank "Versandart" dropdown and
+                           an order they can't submit. Keep the existing
+                           options and let the user proceed. #}
+                        const methodCodes = Object.keys(data);
+                        if (methodCodes.length === 0) {
+                            form.classList.remove('loading');
+                            return;
+                        }
+
+                        const previouslySelected = select.value;
+
+                        {# Build the option list with createElement + textContent
+                           rather than templated innerHTML, so a shipping method
+                           name containing HTML special chars cannot be reinterpreted
+                           as markup. Matches the pattern used elsewhere in the
+                           Sylius admin. #}
+                        const fragment = document.createDocumentFragment();
+                        methodCodes.forEach(function (key) {
+                            const option = document.createElement('option');
+                            option.value = key;
+                            option.textContent = data[key];
+                            fragment.appendChild(option);
+                        });
+                        select.replaceChildren(fragment);
+
+                        if (methodCodes.includes(previouslySelected)) {
+                            select.value = previouslySelected;
+                        }
+
                         form.classList.remove('loading');
                     })
-                    .catch(error => console.error('Error:', error));
+                    .catch(error => {
+                        console.error('Error:', error);
+                        form.classList.remove('loading');
+                    });
             }
 
             function canShippingMethodBeProvided() {

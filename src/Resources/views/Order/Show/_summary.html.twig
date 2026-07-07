@@ -1,29 +1,145 @@
-<table class="table table-bordered table-sm table-striped align-middle text-center">
-    <thead class="table-light">
-    <tr>
-        <th class="text-start w-25">{{ 'sylius.ui.order_item_product'|trans }}</th>
-        <th>{{ 'sylius.ui.unit_price'|trans }}</th>
-        <th>{{ 'sylius.ui.item_discount'|trans }}</th>
-        <th>{{ 'sylius.ui.distributed_order_discount'|trans }}</th>
-        <th>{{ 'sylius.ui.discounted_unit_price'|trans }}</th>
-        <th>{{ 'sylius.ui.quantity'|trans }}</th>
-        <th>{{ 'sylius.ui.subtotal'|trans }}</th>
-        <th>{{ 'sylius.ui.tax'|trans }}</th>
-        <th>{{ 'sylius.ui.total'|trans }}</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for item_form in form.children %}
-        {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_item.html.twig' with {'item': order.items.get(loop.index0)} %}
+{# Override of admin-order-creation-plugin summary table. Sylius 2.x
+   uses Bootstrap + Tabler whose defaults give every column the same
+   base padding/font as the rest of the admin -- which is too generous
+   for the 9-column order summary inside a `.col-lg-8` card, where the
+   product column ends up squeezed to ~80 px and long names wrap one
+   word per line. Drop the font + padding the way the order show page
+   does (`card-table` + smaller header font), keep auto layout so each
+   column gets the width it actually needs, and let the .table-responsive
+   wrapper provide horizontal scroll if a viewport ever truly cannot
+   fit the table. #}
+<style>
+    {# 9 columns in a `.col-lg-8` card barely fit -- with auto-layout
+       and nowrap amount cells the table grew wider than its container
+       and triggered the .table-responsive horizontal scroll. Switch
+       to `table-layout: fixed` with explicit percentage widths so the
+       table always matches its container, and let both header and
+       body content wrap when the column is narrower than the content
+       (which is what the old Sylius 1.x semantic-ui table also did:
+       headers truncated/wrapped, no horizontal scroll). #}
+    .order-summary-table {
+        font-size: 0.75rem;
+        table-layout: fixed;
+        width: 100%;
+    }
+    .order-summary-table > :not(caption) > * > * {
+        padding: 0.4rem 0.5rem;
+    }
+    .order-summary-table thead th {
+        font-size: 0.6875rem;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: 0;
+        background-color: var(--tblr-bg-surface-secondary, #f8fafc);
+        {# Tabler's default `.table thead th` rule sets
+           color: var(--tblr-secondary), turning every table header grey.
+           In the old Sylius 1.x admin (Semantic UI) headers were black --
+           override the Tabler default with the regular body colour. #}
+        color: var(--tblr-body-color, #1f2937);
+        {# Beat Tabler's `.table thead th { white-space: nowrap }` so the
+           long captions ("Verteilter Bestellrabatt", ...) wrap. Without
+           UPPERCASE + letter-spacing the captions fit 10-11 chars per
+           line, and `overflow-wrap: break-word` wraps preferably at
+           word boundaries (the previous `word-break: break-word` broke
+           mid-word even when a space was available). No `hyphens: auto`
+           on purpose -- with the wider column widths below, every
+           caption either fits on one line ("Menge", "Stückpreis") or
+           breaks cleanly at the inter-word space ("Verteilter /
+           Bestellrabatt", "Rabattierter / Stückpreis"), so the
+           soft-hyphen fallback was producing unnecessary "Men-ge" /
+           "Stück-preis" splits. The 2-line ellipsis clamp + the
+           `title=""` tooltip handle the truly long compounds. #}
+        white-space: normal;
+        overflow-wrap: break-word;
+        vertical-align: middle;
+    }
+    {# Force every header caption onto a single line: anything wider
+       than the cell ("Artikelrabatt", "Zwischensumme", "Verteilter
+       Bestellrabatt", ...) gets truncated with an ellipsis, and the
+       full label is reachable via the native `title` tooltip on the
+       <th>. Classic `white-space: nowrap` + `text-overflow: ellipsis`
+       (no `-webkit-line-clamp`) — clamp would need `display: -webkit-box`
+       which, set on the <th>, drops the cell out of the table grid;
+       set on a child span here it would work too, but `nowrap` is the
+       simpler one-liner. The span keeps it scoped to header cells so
+       body / footer wrapping is unaffected. #}
+    .order-summary-table thead th .th-label-clamp {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .order-summary-table tbody td,
+    .order-summary-table tfoot td,
+    .order-summary-table tfoot th {
+        vertical-align: middle;
+        overflow-wrap: break-word;
+    }
+    {# Column-width budget (must sum to 100% under `table-layout: fixed`):
+       col-product 20 + 6 × col-amount 10 + col-qty 8 + col-tax 12 = 100.
+       The amount columns at 10 % are wide enough to fit "Verteilter /
+       Bestellrabatt" and "Rabattierter / Stückpreis" cleanly in two
+       lines; col-qty at 8 % keeps "Menge" on a single line. #}
+    .order-summary-table .col-product { width: 20%; }
+    .order-summary-table .col-amount  { width: 10%; }
+    .order-summary-table .col-qty     { width: 8%; }
+    .order-summary-table .col-tax     { width: 12%; }
+</style>
 
-        <tr class="item-discount">
-            <td colspan="9" class="text-start">
-                {{ form_row(item_form.adjustments) }}
-            </td>
+<div class="table-responsive">
+    <table class="table table-bordered table-sm align-middle order-summary-table">
+        {# `lang="de"` enables `hyphens: auto` on the headers (the browser
+           only hyphenates text whose language it knows). The summary
+           caption is always German in this admin, so hard-code it here
+           rather than mirroring `app.request.locale`. #}
+        <thead lang="de">
+        <tr>
+            {% set product_label = 'sylius.ui.order_item_product'|trans %}
+            {% set unit_price_label = 'sylius.ui.unit_price'|trans %}
+            {% set item_discount_label = 'sylius.ui.item_discount'|trans %}
+            {% set distributed_order_discount_label = 'sylius.ui.distributed_order_discount'|trans %}
+            {% set discounted_unit_price_label = 'sylius.ui.discounted_unit_price'|trans %}
+            {% set quantity_label = 'sylius.ui.quantity'|trans %}
+            {% set subtotal_label = 'sylius.ui.subtotal'|trans %}
+            {% set tax_label = 'sylius.ui.tax'|trans %}
+            {% set total_label = 'sylius.ui.total'|trans %}
+
+            {# Mirror each header into a `title` attribute so the full
+               label is reachable as a native tooltip when the wrapped
+               column text becomes hard to scan at a glance -- needed
+               especially for captions that exceed the 2-line clamp
+               (`.th-label-clamp`) and end with an ellipsis. #}
+            <th class="text-start col-product" title="{{ product_label }}"><span class="th-label-clamp">{{ product_label }}</span></th>
+            <th class="text-end col-amount" title="{{ unit_price_label }}"><span class="th-label-clamp">{{ unit_price_label }}</span></th>
+            {# Use the Sylius 2.x standard keys -- they describe the data
+               accurately (both columns are CHF amounts of different
+               adjustment types: per-unit promo + manual item discount
+               in column 3, distributed order-level promo in column 4),
+               unlike the project's older "Relativer ... – %" / "Absoluter
+               ... – CHF" labels which falsely suggested one column was
+               a percentage. #}
+            <th class="text-end col-amount" title="{{ item_discount_label }}"><span class="th-label-clamp">{{ item_discount_label }}</span></th>
+            <th class="text-end col-amount" title="{{ distributed_order_discount_label }}"><span class="th-label-clamp">{{ distributed_order_discount_label }}</span></th>
+            <th class="text-end col-amount" title="{{ discounted_unit_price_label }}"><span class="th-label-clamp">{{ discounted_unit_price_label }}</span></th>
+            <th class="text-end col-qty" title="{{ quantity_label }}"><span class="th-label-clamp">{{ quantity_label }}</span></th>
+            <th class="text-end col-amount" title="{{ subtotal_label }}"><span class="th-label-clamp">{{ subtotal_label }}</span></th>
+            <th class="text-end col-tax" title="{{ tax_label }}"><span class="th-label-clamp">{{ tax_label }}</span></th>
+            <th class="text-end col-amount" title="{{ total_label }}"><span class="th-label-clamp">{{ total_label }}</span></th>
         </tr>
-    {% endfor %}
-    </tbody>
-    <tfoot>
-    {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_totals.html.twig' %}
-    </tfoot>
-</table>
+        </thead>
+        <tbody>
+        {% for item_form in form.children %}
+            {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_item.html.twig' with {'item': order.items.get(loop.index0)} %}
+
+            <tr class="item-discount">
+                <td colspan="9" class="text-start py-2">
+                    {{ form_row(item_form.adjustments) }}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+        {% include '@SyliusAdminOrderCreationPlugin/SyliusAdminBundle/Order/Show/Summary/_totals.html.twig' %}
+        </tfoot>
+    </table>
+</div>

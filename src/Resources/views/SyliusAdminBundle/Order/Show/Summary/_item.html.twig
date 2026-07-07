@@ -1,3 +1,9 @@
+{# Override of admin-order-creation-plugin item row: Bootstrap markup
+   instead of Semantic UI ("single line", "ui header", "right aligned"
+   that no longer ship with Sylius 2.x), tighter image + name layout
+   so the product cell stays readable inside the cramped 9-column
+   summary table. Amount cells use `.amount-cell` (white-space: nowrap)
+   so prices stay on one line. #}
 {% import "@SyliusAdmin/Common/Macro/money.html.twig" as money %}
 {% macro productName(item) %}
     {{ ((item.variant.product.brand ? item.variant.product.brand.value ~ ' ' : '') ~ item.productName) | trim }}
@@ -29,8 +35,8 @@
 {% set taxExcluded = sylius_admin_order_unit_tax_excluded(item) %}
 
 <tr>
-    <td class="single line">
-        <div class="ui header">
+    <td class="text-start product-cell">
+        <div class="d-flex align-items-center gap-2">
             {% if product.imagesByType('thumbnail') is not empty %}
                 {% set path = product.imagesByType('thumbnail').first.path|imagine_filter(filter|default('sylius_admin_product_thumbnail')) %}
             {% elseif product.images.first %}
@@ -39,44 +45,54 @@
                 {% set path = asset('assets/admin/img/50x50.png') %}
             {% endif %}
 
-            <img src="{{ path }}" alt="" class="ui bordered image sylius-grid-image" />
-            <div class="content">
+            <img src="{{ path }}" alt="" class="rounded border flex-shrink-0" style="width:40px;height:40px;object-fit:cover;" />
+            <div class="d-flex flex-column">
                 {% set productName = _self.productName(item) %}
-                <div class="sylius-product-name" title="{{ productName }}">{{ productName }}</div>
+                <span class="sylius-product-name fw-semibold" title="{{ productName }}">{{ productName }}</span>
                 {% set variantName = _self.variantName(item) %}
-                <span class="sub header sylius-product-variant-code" title="{{ variantName }}">
+                <small class="text-muted sylius-product-variant-code" title="{{ variantName }}">
                     {{ variantName }}
-                </span>
+                </small>
             </div>
         </div>
     </td>
-    <td class="right aligned unit-price">
+    <td class="text-end unit-price">
         {{ money.format(item.unitPrice, order.currencyCode) }}
     </td>
-    <td class="right aligned unit-discount">
+    <td class="text-end unit-discount">
         {{ money.format(unitDiscount, order.currencyCode) }}
     </td>
-    <td class="right aligned unit-order-discount">
-        <span style="font-style: italic;">{{ money.format(item.units.first ? item.units.first.adjustmentsTotal(orderPromotionAdjustment) : 0, order.currencyCode) }}</span>
+    <td class="text-end unit-order-discount">
+        <span class="fst-italic">{{ money.format(item.units.first ? item.units.first.adjustmentsTotal(orderPromotionAdjustment) : 0, order.currencyCode) }}</span>
     </td>
-    <td class="right aligned discounted-unit-price">
+    <td class="text-end discounted-unit-price">
         {{ money.format(discountedUnitPrice, order.currencyCode) }}
     </td>
-    <td class="right aligned quantity">
+    <td class="text-end quantity">
         {{ item.quantity }}
     </td>
-    <td class="right aligned subtotal">
+    <td class="text-end subtotal">
         {{ money.format(subtotal, order.currencyCode) }}
     </td>
-    <td class="right aligned tax">
-        <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
-        <div class="tax-disabled">
-            <div class="tax-included"> {{ money.format(taxIncluded, order.currencyCode) }}
-            </div>
-            <small>({{ 'sylius.ui.included_in_price'|trans }})</small>
-        </div>
+    {# Vendor template (and the standard sylius admin order show) renders
+       both tax-excluded and tax-included blocks unconditionally, relying
+       on a `.tax-disabled` semantic-ui class that no longer ships in 2.x
+       to hide whichever branch does not apply. The leftover ALWAYS shows
+       both values, producing a confusing "0.00 CHF / 0.00 CHF / (Im Preis
+       enthalten)" stack on tax-included channels where the item carries
+       no tax adjustments at all. Pick exactly one branch based on which
+       of the two helpers returns a non-zero amount; fall back to a single
+       "0.00 CHF" when both are zero. #}
+    <td class="text-end tax">
+        {% if taxExcluded != 0 or taxIncluded == 0 %}
+            <div class="tax-excluded">{{ money.format(taxExcluded, order.currencyCode) }}</div>
+        {% endif %}
+        {% if taxIncluded != 0 %}
+            <div class="tax-included">{{ money.format(taxIncluded, order.currencyCode) }}</div>
+            <small class="text-secondary">({{ 'sylius.ui.included_in_price'|trans }})</small>
+        {% endif %}
     </td>
-    <td class="right aligned total">
+    <td class="text-end total">
         {{ money.format(item.total, order.currencyCode) }}
     </td>
 </tr>
